@@ -1,7 +1,9 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { isRequestAuthenticated } from "@/lib/admin-auth";
+import {
+  formatSupabaseError,
+  getServerSupabaseClient,
+} from "@/lib/portfolio-storage";
 
 const ALLOWED_TYPES: Record<string, string> = {
   "image/png": "png",
@@ -10,7 +12,7 @@ const ALLOWED_TYPES: Record<string, string> = {
 };
 
 const MAX_SIZE_BYTES = 3 * 1024 * 1024;
-const DATA_URL_FALLBACK_MAX = 400 * 1024;
+const STORAGE_BUCKET = "portfolio-media";
 
 function sanitizeSlug(filename: string): string {
   const base = filename.replace(/\.[^.]+$/, "");
@@ -28,6 +30,18 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { ok: false, error: "Sesi admin tidak valid atau sudah berakhir." },
       { status: 401 }
+    );
+  }
+
+  const supabase = getServerSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          "Supabase belum dikonfigurasi. Lengkapi environment variable Supabase terlebih dahulu.",
+      },
+      { status: 503 }
     );
   }
 
@@ -59,38 +73,46 @@ export async function POST(request: Request) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const safeName = `${Date.now()}-${sanitizeSlug(file.name)}.${ext}`;
-    const uploadsDir = path.join(process.cwd(), "public", "uploads");
-    const targetPath = path.join(uploadsDir, safeName);
+    const storagePath = `uploads/${safeName}`;
 
-    try {
-      await fs.mkdir(uploadsDir, { recursive: true });
-      await fs.writeFile(targetPath, buffer);
-      return NextResponse.json({
-        ok: true,
-        url: `/uploads/${safeName}`,
+    const { error: uploadError } = await supabase.storage
+      .from(STORAGE_BUCKET)
+      .upload(storagePath, buffer, {
+        contentType: file.type,
+        upsert: true,
       });
-    } catch {
-      if (file.size <= DATA_URL_FALLBACK_MAX) {
-        const dataUrl = `data:${file.type};base64,${buffer.toString("base64")}`;
-        return NextResponse.json({
-          ok: true,
-          url: dataUrl,
-          warning:
-            "Filesystem server read-only: gambar disimpan sebagai data URL.",
-        });
-      }
+
+    if (uploadError) {
       return NextResponse.json(
         {
           ok: false,
-          error:
-            "Server bersifat read-only untuk file besar. Gunakan URL gambar eksternal atau file <= 400 KB.",
+          error: formatSupabaseError(
+            uploadError,
+            `Gagal mengunggah gambar ke Supabase Storage (bucket ${STORAGE_BUCKET}).`
+          ),
         },
-        { status: 400 }
+        { status: 500 }
       );
     }
-  } catch {
+
+    const { data } = supabase.storage
+      .from(STORAGE_BUCKET)
+      .getPublicUrl(storagePath);
+
+    return NextResponse.json({
+      ok: true,
+      url: data.publicUrl,
+      storage: "supabase",
+    });
+  } catch (err) {
     return NextResponse.json(
-      { ok: false, error: "Gagal memproses upload gambar." },
+      {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Gagal memproses upload gambar ke Supabase Storage.",
+      },
       { status: 400 }
     );
   }

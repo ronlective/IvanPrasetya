@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { isRequestAuthenticated } from "@/lib/admin-auth";
-import { getServerSupabaseClient } from "@/lib/portfolio-storage";
+import {
+  formatSupabaseError,
+  getServerSupabaseClient,
+} from "@/lib/portfolio-storage";
 
 export const dynamic = "force-dynamic";
 
@@ -16,20 +19,32 @@ export async function GET() {
   const supabase = getServerSupabaseClient();
   if (!supabase) {
     return NextResponse.json(
-      { ok: true, source: "local", items: [] },
-      { headers: { "Cache-Control": "no-store" } }
+      {
+        ok: false,
+        error:
+          "Supabase belum dikonfigurasi. Lengkapi environment variable Supabase terlebih dahulu.",
+      },
+      { status: 503 }
     );
   }
 
   try {
     const { data, error } = await supabase
       .from("contact_messages")
-      .select("id, sender_name, sender_email, inquiry_type, project_brief, created_at")
+      .select(
+        "id, sender_name, sender_email, inquiry_type, project_brief, created_at"
+      )
       .order("created_at", { ascending: false });
 
     if (error) {
       return NextResponse.json(
-        { ok: false, error: "Gagal memuat pesan kontak dari Supabase." },
+        {
+          ok: false,
+          error: formatSupabaseError(
+            error,
+            "Gagal memuat pesan kontak dari Supabase."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -38,9 +53,15 @@ export async function GET() {
       { ok: true, source: "supabase", items: data ?? [] },
       { headers: { "Cache-Control": "no-store" } }
     );
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { ok: false, error: "Terjadi kesalahan saat mengambil pesan kontak." },
+      {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Terjadi kesalahan saat mengambil pesan kontak dari Supabase.",
+      },
       { status: 500 }
     );
   }
@@ -66,7 +87,14 @@ export async function DELETE(request: Request) {
 
   const supabase = getServerSupabaseClient();
   if (!supabase) {
-    return NextResponse.json({ ok: true, source: "local" });
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          "Supabase belum dikonfigurasi. Lengkapi environment variable Supabase terlebih dahulu.",
+      },
+      { status: 503 }
+    );
   }
 
   try {
@@ -77,15 +105,27 @@ export async function DELETE(request: Request) {
 
     if (error) {
       return NextResponse.json(
-        { ok: false, error: "Gagal menghapus pesan dari Supabase." },
+        {
+          ok: false,
+          error: formatSupabaseError(
+            error,
+            "Gagal menghapus pesan dari Supabase."
+          ),
+        },
         { status: 500 }
       );
     }
 
     return NextResponse.json({ ok: true, source: "supabase" });
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { ok: false, error: "Terjadi kesalahan saat menghapus pesan." },
+      {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Terjadi kesalahan saat menghapus pesan dari Supabase.",
+      },
       { status: 500 }
     );
   }

@@ -16,6 +16,7 @@ import type { StorageMode } from "@/lib/portfolio-storage";
 interface AdminSettingsPanelProps {
   content: PortfolioContent;
   storageMode: StorageMode;
+  storageError?: string;
   isSaving: boolean;
   onHomeClick: () => void;
   onImportContent: (raw: PortfolioContent) => Promise<void>;
@@ -25,6 +26,7 @@ interface AdminSettingsPanelProps {
 export default function AdminSettingsPanel({
   content,
   storageMode,
+  storageError,
   isSaving,
   onHomeClick,
   onImportContent,
@@ -80,13 +82,11 @@ export default function AdminSettingsPanel({
       />
 
       <TaComponentCard
-        title="Koneksi Penyimpanan & Deploy (Vercel / Supabase)"
-        desc={`Mode aktif saat ini: ${
+        title="Koneksi Full Supabase (PostgreSQL & Storage)"
+        desc={`Status koneksi saat ini: ${
           storageMode === "supabase"
-            ? "Supabase PostgreSQL (sinkron cloud)"
-            : storageMode === "local-file"
-              ? "File JSON Lokal (data/portfolio-content.json)"
-              : "Default / Browser Lokal"
+            ? "Supabase PostgreSQL + Storage aktif"
+            : "Supabase Belum Terhubung"
         }`}
         action={
           <DatabaseIcon
@@ -95,14 +95,23 @@ export default function AdminSettingsPanel({
           />
         }
       >
+        {storageMode !== "supabase" && storageError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
+          >
+            {storageError}
+          </div>
+        )}
         <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-xs leading-relaxed text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
           <p className="font-semibold text-gray-900 dark:text-white">
-            Variabel Environment untuk Produksi / Vercel:
+            Variabel Environment Full Supabase (.env.local / Vercel):
           </p>
           <ul className="mt-2 list-disc space-y-1 ps-4 font-mono">
             <li>NEXT_PUBLIC_SUPABASE_URL</li>
-            <li>NEXT_PUBLIC_SUPABASE_ANON_KEY</li>
-            <li>SUPABASE_SERVICE_ROLE_KEY (opsional untuk write server)</li>
+            <li>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</li>
+            <li>NEXT_PUBLIC_SUPABASE_ANON_KEY (fallback)</li>
+            <li>SUPABASE_SERVICE_ROLE_KEY (opsional untuk hardened write server)</li>
             <li>ADMIN_PASSWORD</li>
             <li>ADMIN_SESSION_SECRET</li>
           </ul>
@@ -110,7 +119,11 @@ export default function AdminSettingsPanel({
             Jalankan script{" "}
             <code className="font-mono font-semibold">supabase/schema.sql</code>{" "}
             di SQL Editor Supabase agar tabel{" "}
-            <code className="font-mono font-semibold">portfolio_cms</code> siap
+            <code className="font-mono font-semibold">portfolio_cms</code>,{" "}
+            <code className="font-mono font-semibold">portfolio_analytics</code>,{" "}
+            <code className="font-mono font-semibold">contact_messages</code>, dan
+            bucket Storage{" "}
+            <code className="font-mono font-semibold">portfolio-media</code> siap
             digunakan.
           </p>
         </div>

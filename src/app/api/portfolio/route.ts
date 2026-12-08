@@ -32,10 +32,16 @@ export async function PUT(request: Request) {
       ok: true,
       ...saved,
     });
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { ok: false, error: "Gagal menyimpan data portofolio." },
-      { status: 400 }
+      {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Gagal menyimpan data portofolio ke Supabase.",
+      },
+      { status: 503 }
     );
   }
 }

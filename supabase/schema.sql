@@ -1,9 +1,12 @@
--- Supabase PostgreSQL Schema for Ivan Prasetya Portfolio
--- Run this script inside the Supabase SQL Editor to initialize all tables, RLS policies, and initial seed rows.
+-- Supabase PostgreSQL & Storage Schema for Ivan Prasetya Portfolio (Full Supabase Mode)
+-- Run this entire script inside the Supabase SQL Editor (safe to re-run / idempotent).
 
 create extension if not exists "pgcrypto";
 
--- 1. Profile Settings Table
+-- Grant schema usage for PostgREST Data API
+grant usage on schema public to anon, authenticated;
+
+-- 1. Profile Settings Table (legacy/optional relational profile)
 create table if not exists public.profile_settings (
   id text primary key default 'main',
   first_name text not null default 'IVAN',
@@ -22,7 +25,7 @@ create table if not exists public.profile_settings (
   updated_at timestamptz not null default now()
 );
 
--- 2. Engineering Projects Table
+-- 2. Engineering Projects Table (legacy/optional relational projects)
 create table if not exists public.projects (
   id uuid primary key default gen_random_uuid(),
   index_code text not null,
@@ -40,7 +43,7 @@ create table if not exists public.projects (
   created_at timestamptz not null default now()
 );
 
--- 3. Academic & Engineering Timeline Table
+-- 3. Academic & Engineering Timeline Table (legacy/optional relational timeline)
 create table if not exists public.experiences (
   id uuid primary key default gen_random_uuid(),
   period text not null,
@@ -75,6 +78,9 @@ create table if not exists public.contact_messages (
   created_at timestamptz not null default now()
 );
 
+create index if not exists idx_contact_messages_created_at
+  on public.contact_messages (created_at desc);
+
 -- Enable Row Level Security (RLS)
 alter table public.profile_settings enable row level security;
 alter table public.projects enable row level security;
@@ -82,33 +88,68 @@ alter table public.experiences enable row level security;
 alter table public.guestbook_entries enable row level security;
 alter table public.contact_messages enable row level security;
 
--- Public Read Policies
+-- Public & Studio Policies (idempotent)
+drop policy if exists "Allow public read on profile_settings" on public.profile_settings;
 create policy "Allow public read on profile_settings"
-  on public.profile_settings for select using (true);
+  on public.profile_settings for select
+  to anon, authenticated
+  using (true);
 
+drop policy if exists "Allow public update on profile_settings for demo studio" on public.profile_settings;
 create policy "Allow public update on profile_settings for demo studio"
-  on public.profile_settings for all using (true) with check (true);
+  on public.profile_settings for all
+  to anon, authenticated
+  using (true)
+  with check (true);
 
+drop policy if exists "Allow public read on projects" on public.projects;
 create policy "Allow public read on projects"
-  on public.projects for select using (true);
+  on public.projects for select
+  to anon, authenticated
+  using (true);
 
+drop policy if exists "Allow public insert and delete on projects for demo studio" on public.projects;
 create policy "Allow public insert and delete on projects for demo studio"
-  on public.projects for all using (true) with check (true);
+  on public.projects for all
+  to anon, authenticated
+  using (true)
+  with check (true);
 
+drop policy if exists "Allow public read on experiences" on public.experiences;
 create policy "Allow public read on experiences"
-  on public.experiences for select using (true);
+  on public.experiences for select
+  to anon, authenticated
+  using (true);
 
+drop policy if exists "Allow public read on guestbook_entries" on public.guestbook_entries;
 create policy "Allow public read on guestbook_entries"
-  on public.guestbook_entries for select using (true);
+  on public.guestbook_entries for select
+  to anon, authenticated
+  using (true);
 
+drop policy if exists "Allow public insert on guestbook_entries" on public.guestbook_entries;
 create policy "Allow public insert on guestbook_entries"
-  on public.guestbook_entries for insert with check (char_length(message) >= 5 and char_length(author_name) >= 2);
+  on public.guestbook_entries for insert
+  to anon, authenticated
+  with check (char_length(message) >= 5 and char_length(author_name) >= 2);
 
+drop policy if exists "Allow public insert on contact_messages" on public.contact_messages;
 create policy "Allow public insert on contact_messages"
-  on public.contact_messages for insert with check (char_length(project_brief) >= 10 and char_length(sender_email) >= 5);
+  on public.contact_messages for insert
+  to anon, authenticated
+  with check (char_length(project_brief) >= 10 and char_length(sender_email) >= 5);
 
+drop policy if exists "Allow public read on contact_messages for admin drawer" on public.contact_messages;
 create policy "Allow public read on contact_messages for admin drawer"
-  on public.contact_messages for select using (true);
+  on public.contact_messages for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Allow admin delete on contact_messages" on public.contact_messages;
+create policy "Allow admin delete on contact_messages"
+  on public.contact_messages for delete
+  to anon, authenticated
+  using (true);
 
 -- Seed Default Profile row
 insert into public.profile_settings (
@@ -134,14 +175,16 @@ create table if not exists public.portfolio_cms (
 
 alter table public.portfolio_cms enable row level security;
 
+drop policy if exists "Allow public read on portfolio_cms" on public.portfolio_cms;
 create policy "Allow public read on portfolio_cms"
   on public.portfolio_cms for select
   to anon, authenticated
   using (true);
 
--- Note: For production security, configure SUPABASE_SERVICE_ROLE_KEY on the server
--- instead of exposing public write access. If you rely solely on the anon key,
--- restrict writes or use authenticated Supabase users as appropriate.
+-- Security note: To harden production writes, configure SUPABASE_SERVICE_ROLE_KEY on the Next.js server
+-- and remove the public write policy below (and public read/delete policies on contact_messages & analytics),
+-- keeping only public read on portfolio_cms and public insert on contact_messages & portfolio_analytics.
+drop policy if exists "Allow server studio write on portfolio_cms" on public.portfolio_cms;
 create policy "Allow server studio write on portfolio_cms"
   on public.portfolio_cms for all
   to anon, authenticated
@@ -169,17 +212,65 @@ create index if not exists idx_portfolio_analytics_event_type
 
 alter table public.portfolio_analytics enable row level security;
 
+drop policy if exists "Allow public insert on portfolio_analytics" on public.portfolio_analytics;
 create policy "Allow public insert on portfolio_analytics"
   on public.portfolio_analytics for insert
   to anon, authenticated
   with check (true);
 
+drop policy if exists "Allow public read on portfolio_analytics" on public.portfolio_analytics;
 create policy "Allow public read on portfolio_analytics"
   on public.portfolio_analytics for select
   to anon, authenticated
   using (true);
 
+drop policy if exists "Allow admin delete on portfolio_analytics" on public.portfolio_analytics;
 create policy "Allow admin delete on portfolio_analytics"
   on public.portfolio_analytics for delete
   to anon, authenticated
   using (true);
+
+-- Explicit table grants for Supabase Data API
+grant select, insert, update, delete on public.portfolio_cms to anon, authenticated;
+grant select, insert, update, delete on public.portfolio_analytics to anon, authenticated;
+grant select, insert, update, delete on public.contact_messages to anon, authenticated;
+
+-- 8. Supabase Storage Bucket for CMS Media Uploads (portfolio-media)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'portfolio-media',
+  'portfolio-media',
+  true,
+  3145728,
+  array['image/png', 'image/jpeg', 'image/webp']
+)
+on conflict (id) do update
+set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Public read portfolio-media" on storage.objects;
+create policy "Public read portfolio-media"
+  on storage.objects for select
+  to anon, authenticated
+  using (bucket_id = 'portfolio-media');
+
+drop policy if exists "Studio upload portfolio-media" on storage.objects;
+create policy "Studio upload portfolio-media"
+  on storage.objects for insert
+  to anon, authenticated
+  with check (bucket_id = 'portfolio-media');
+
+drop policy if exists "Studio update portfolio-media" on storage.objects;
+create policy "Studio update portfolio-media"
+  on storage.objects for update
+  to anon, authenticated
+  using (bucket_id = 'portfolio-media')
+  with check (bucket_id = 'portfolio-media');
+
+drop policy if exists "Studio delete portfolio-media" on storage.objects;
+create policy "Studio delete portfolio-media"
+  on storage.objects for delete
+  to anon, authenticated
+  using (bucket_id = 'portfolio-media');

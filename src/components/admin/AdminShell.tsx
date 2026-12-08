@@ -47,6 +47,7 @@ import { cn } from "@/lib/utils";
 interface AdminShellProps {
   content: PortfolioContent;
   storageMode: StorageMode;
+  storageError?: string;
   isSaving: boolean;
   statusBanner: { type: "success" | "error" | "info"; text: string } | null;
   onDismissBanner: () => void;
@@ -60,6 +61,7 @@ const ADMIN_THEME_KEY = "ivan_admin_theme";
 export default function AdminShell({
   content,
   storageMode,
+  storageError,
   isSaving,
   statusBanner,
   onDismissBanner,
@@ -148,51 +150,14 @@ export default function AdminShell({
         const res = await fetch("/api/admin/inquiries", { cache: "no-store" });
         if (res.ok) {
           const data = (await res.json()) as {
-            items?: Array<{
-              id: string;
-              sender_name: string;
-              sender_email: string;
-              inquiry_type: string;
-              project_brief: string;
-              created_at: string;
-            }>;
+            items?: InquiryRecord[];
           };
           if (Array.isArray(data.items)) {
-            for (const row of data.items) {
-              combined.push({ ...row, source: "supabase" });
-            }
+            combined.push(...data.items);
           }
         }
       } catch {
         // Ignore network error
-      }
-      try {
-        const raw = window.localStorage.getItem("portfolio_inquiries");
-        if (raw) {
-          const parsed = JSON.parse(raw) as Array<{
-            name?: string;
-            email?: string;
-            topic?: string;
-            message?: string;
-            createdAt?: string;
-          }>;
-          if (Array.isArray(parsed)) {
-            for (let idx = parsed.length - 1; idx >= 0; idx--) {
-              const row = parsed[idx];
-              combined.push({
-                id: `local-${idx}-${row.createdAt ?? idx}`,
-                sender_name: row.name || "Pengirim",
-                sender_email: row.email || "-",
-                inquiry_type: row.topic || "Umum",
-                project_brief: row.message || "",
-                created_at: row.createdAt || new Date().toISOString(),
-                source: "local",
-              });
-            }
-          }
-        }
-      } catch {
-        // Ignore localStorage error
       }
       if (active) setInquiries(combined);
     };
@@ -497,9 +462,7 @@ export default function AdminShell({
               Mode:{" "}
               {storageMode === "supabase"
                 ? "Supabase Cloud"
-                : storageMode === "local-file"
-                  ? "JSON Lokal"
-                  : "Browser Lokal"}
+                : "Supabase Belum Terhubung"}
             </p>
             <a
               href="/"
@@ -859,6 +822,7 @@ export default function AdminShell({
             <AdminOverview
               content={content}
               storageMode={storageMode}
+              storageError={storageError}
               inquiryCount={inquiries.length}
               onNavigate={navigateTo}
               onQuickAddProject={() => {
@@ -994,6 +958,7 @@ export default function AdminShell({
             <AdminSettingsPanel
               content={content}
               storageMode={storageMode}
+              storageError={storageError}
               isSaving={isSaving}
               onHomeClick={() => navigateTo("overview")}
               onImportContent={(imported) =>

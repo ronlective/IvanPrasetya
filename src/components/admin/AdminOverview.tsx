@@ -38,6 +38,7 @@ export type AdminSection =
 interface AdminOverviewProps {
   content: PortfolioContent;
   storageMode: StorageMode;
+  storageError?: string;
   inquiryCount: number;
   onNavigate: (section: AdminSection) => void;
   onQuickAddProject: () => void;
@@ -53,8 +54,7 @@ const CATEGORY_ORDER: Exclude<ProjectCategory, "Semua">[] = [
 
 function formatStorageLabel(mode: StorageMode): string {
   if (mode === "supabase") return "Supabase PostgreSQL";
-  if (mode === "local-file") return "File JSON Lokal (data/portfolio-content.json)";
-  return "Default / Browser Lokal";
+  return "Supabase Belum Terhubung";
 }
 
 function formatUpdatedAt(iso?: string): string {
@@ -72,6 +72,7 @@ function formatUpdatedAt(iso?: string): string {
 export default function AdminOverview({
   content,
   storageMode,
+  storageError,
   inquiryCount,
   onNavigate,
   onQuickAddProject,
@@ -350,6 +351,11 @@ export default function AdminOverview({
               <dd className="mt-1 text-sm font-semibold text-gray-800 dark:text-white/90">
                 {formatStorageLabel(storageMode)}
               </dd>
+              {storageMode !== "supabase" && storageError && (
+                <dd className="mt-1 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+                  {storageError}
+                </dd>
+              )}
             </div>
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-3.5 dark:border-gray-800 dark:bg-gray-900">
               <dt className="text-xs font-medium text-gray-500 dark:text-gray-400">

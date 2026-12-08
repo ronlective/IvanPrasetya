@@ -27,7 +27,6 @@ import {
   TaTableHeader,
   TaTableRow,
 } from "@/components/tailadmin/ui/table";
-import { LOCAL_ANALYTICS_STORAGE_KEY } from "@/lib/analytics-client";
 import {
   type AnalyticsEvent,
   type AnalyticsEventType,
@@ -89,7 +88,7 @@ export default function AdminAnalyticsPanel({
   const [rangeDays, setRangeDays] = useState<AnalyticsRangeDays>(7);
   const [chartTab, setChartTab] = useState<ChartSeriesTab>("overview");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const [storageMode, setStorageMode] = useState<StorageMode>("local-file");
+  const [storageMode, setStorageMode] = useState<StorageMode>("supabase");
   const [rawEvents, setRawEvents] = useState<AnalyticsEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
@@ -104,40 +103,27 @@ export default function AdminAnalyticsPanel({
       const response = await fetch(`/api/admin/analytics?days=${days}`, {
         cache: "no-store",
       });
-      if (!response.ok) {
-        throw new Error("Failed to fetch analytics");
-      }
       const data = (await response.json()) as {
         ok?: boolean;
         storageMode?: StorageMode;
+        error?: string;
         events?: AnalyticsEvent[];
       };
 
-      const mode = data.storageMode ?? "default";
-      setStorageMode(mode);
-
-      let serverEvents = Array.isArray(data.events) ? data.events : [];
-      if (mode === "default") {
-        try {
-          const localRaw = window.localStorage.getItem(
-            LOCAL_ANALYTICS_STORAGE_KEY
-          );
-          if (localRaw) {
-            const localParsed = JSON.parse(localRaw) as AnalyticsEvent[];
-            if (Array.isArray(localParsed) && localParsed.length > 0) {
-              const seen = new Set(serverEvents.map((e) => e.id));
-              serverEvents = [
-                ...serverEvents,
-                ...localParsed.filter((e) => !seen.has(e.id)),
-              ];
-            }
-          }
-        } catch {
-          // Ignore malformed localStorage
-        }
+      if (!response.ok || !data.ok) {
+        setStorageMode("unconfigured");
+        setErrorMsg(data.error || "Gagal memuat data analytics dari Supabase.");
+        setRawEvents([]);
+        return;
       }
 
-      setRawEvents(serverEvents);
+      const mode = data.storageMode ?? "unconfigured";
+      setStorageMode(mode);
+      if (data.error) {
+        setErrorMsg(data.error);
+      }
+
+      setRawEvents(Array.isArray(data.events) ? data.events : []);
     } catch {
       setErrorMsg("Gagal memuat data analytics. Coba muat ulang.");
     } finally {
@@ -160,18 +146,16 @@ export default function AdminAnalyticsPanel({
       const response = await fetch("/api/admin/analytics", {
         method: "DELETE",
       });
-      if (!response.ok) {
-        throw new Error("Delete failed");
-      }
-      try {
-        window.localStorage.removeItem(LOCAL_ANALYTICS_STORAGE_KEY);
-      } catch {
-        // Ignore storage error
+      const data = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || "Delete failed");
       }
       setRawEvents([]);
       setConfirmClearOpen(false);
-    } catch {
-      setErrorMsg("Gagal mereset data analytics.");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal mereset data analytics."
+      );
     } finally {
       setClearing(false);
     }
@@ -280,10 +264,8 @@ export default function AdminAnalyticsPanel({
         pageTitle="Analytics"
         subtitle={`Statistik kunjungan dan interaksi portofolio (${
           storageMode === "supabase"
-            ? "Supabase Cloud"
-            : storageMode === "local-file"
-              ? "File JSON Lokal"
-              : "Browser Lokal"
+            ? "Supabase PostgreSQL"
+            : "Supabase Belum Terhubung"
         })`}
         onHomeClick={onHomeClick}
         actions={

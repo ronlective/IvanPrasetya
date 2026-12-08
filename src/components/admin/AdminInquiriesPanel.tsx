@@ -17,7 +17,6 @@ export interface InquiryRecord {
   inquiry_type: string;
   project_brief: string;
   created_at: string;
-  source: "supabase" | "local";
 }
 
 interface AdminInquiriesPanelProps {
@@ -30,9 +29,6 @@ export default function AdminInquiriesPanel({
   onItemsChange,
 }: AdminInquiriesPanelProps) {
   const [items, setItems] = useState<InquiryRecord[]>([]);
-  const [sourceLabel, setSourceLabel] = useState<"supabase" | "local">(
-    "local"
-  );
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -44,59 +40,24 @@ export default function AdminInquiriesPanel({
       const response = await fetch("/api/admin/inquiries", {
         cache: "no-store",
       });
-      if (!response.ok) {
-        throw new Error("Gagal mengambil pesan kontak");
-      }
       const data = (await response.json()) as {
-        source?: "supabase" | "local";
-        items?: Array<{
-          id: string;
-          sender_name: string;
-          sender_email: string;
-          inquiry_type: string;
-          project_brief: string;
-          created_at: string;
-        }>;
+        ok?: boolean;
+        error?: string;
+        items?: InquiryRecord[];
       };
 
-      const remoteItems: InquiryRecord[] = (data.items ?? []).map((row) => ({
-        ...row,
-        source: "supabase",
-      }));
-
-      let localItems: InquiryRecord[] = [];
-      try {
-        const raw = window.localStorage.getItem("portfolio_inquiries");
-        if (raw) {
-          const parsed = JSON.parse(raw) as Array<{
-            name?: string;
-            email?: string;
-            topic?: string;
-            message?: string;
-            createdAt?: string;
-          }>;
-          localItems = parsed.map((row, idx) => ({
-            id: `local-${idx}-${row.createdAt ?? idx}`,
-            sender_name: row.name || "Pengirim",
-            sender_email: row.email || "-",
-            inquiry_type: row.topic || "Umum",
-            project_brief: row.message || "",
-            created_at: row.createdAt || new Date().toISOString(),
-            source: "local",
-          }));
-        }
-      } catch {
-        localItems = [];
+      if (!response.ok || !data.ok) {
+        setErrorMsg(
+          data.error || "Gagal mengambil pesan kontak dari Supabase."
+        );
+        setItems([]);
+        onItemsChange?.([]);
+        return;
       }
 
-      const combined =
-        data.source === "supabase"
-          ? [...remoteItems, ...localItems]
-          : localItems.reverse();
-
-      setSourceLabel(data.source === "supabase" ? "supabase" : "local");
-      setItems(combined);
-      onItemsChange?.(combined);
+      const remoteItems = Array.isArray(data.items) ? data.items : [];
+      setItems(remoteItems);
+      onItemsChange?.(remoteItems);
     } catch {
       setErrorMsg("Gagal memuat daftar pesan kontak. Coba muat ulang.");
     } finally {
@@ -109,50 +70,30 @@ export default function AdminInquiriesPanel({
   }, [loadInquiries]);
 
   const handleDelete = async (record: InquiryRecord) => {
-    if (record.source === "supabase") {
-      try {
-        const res = await fetch(
-          `/api/admin/inquiries?id=${encodeURIComponent(record.id)}`,
-          { method: "DELETE" }
-        );
-        if (!res.ok) throw new Error("Delete failed");
-      } catch {
-        setErrorMsg("Gagal menghapus pesan dari database.");
+    try {
+      const res = await fetch(
+        `/api/admin/inquiries?id=${encodeURIComponent(record.id)}`,
+        { method: "DELETE" }
+      );
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setErrorMsg(data.error || "Gagal menghapus pesan dari Supabase.");
         return;
       }
-    } else {
-      try {
-        const raw = window.localStorage.getItem("portfolio_inquiries");
-        if (raw) {
-          const parsed = JSON.parse(raw) as Array<{ createdAt?: string }>;
-          const filtered = parsed.filter(
-            (item, idx) =>
-              `local-${idx}-${item.createdAt ?? idx}` !== record.id
-          );
-          window.localStorage.setItem(
-            "portfolio_inquiries",
-            JSON.stringify(filtered)
-          );
-        }
-      } catch {
-        // Ignore storage error
-      }
-    }
 
-    const next = items.filter((i) => i.id !== record.id);
-    setItems(next);
-    onItemsChange?.(next);
+      const next = items.filter((i) => i.id !== record.id);
+      setItems(next);
+      onItemsChange?.(next);
+    } catch {
+      setErrorMsg("Gagal menghapus pesan dari Supabase.");
+    }
   };
 
   return (
     <div className="space-y-6">
       <TaPageBreadcrumb
         pageTitle={`Pesan Kontak Masuk (${items.length})`}
-        subtitle={`Sumber: ${
-          sourceLabel === "supabase"
-            ? "Supabase (contact_messages)"
-            : "Browser Lokal (portfolio_inquiries)"
-        }`}
+        subtitle="Sumber: Supabase PostgreSQL (contact_messages)"
         onHomeClick={onHomeClick}
         actions={
           <TaButton

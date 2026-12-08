@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePortfolioContent } from "@/components/PortfolioContentProvider";
 import { trackPortfolioEvent } from "@/lib/analytics-client";
-import { getSupabaseClient } from "@/lib/supabase";
 
 interface ContactModalProps {
   open: boolean;
@@ -63,39 +62,34 @@ export default function ContactModal({ open, onClose }: ContactModalProps) {
     setFeedback("");
 
     try {
-      const supabase = getSupabaseClient();
-      if (supabase) {
-        const { error } = await supabase.from("contact_messages").insert({
-          sender_name: trimmedName,
-          sender_email: trimmedEmail,
-          inquiry_type: topic,
-          project_brief: trimmedMessage,
-        });
-        if (error) throw error;
-        setSubmitState("success");
-        setFeedback(
-          "Pesan Anda berhasil tersimpan di database. Saya akan segera membalas via email."
-        );
-      } else {
-        const stored = JSON.parse(
-          window.localStorage.getItem("portfolio_inquiries") || "[]"
-        );
-        stored.push({
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           name: trimmedName,
           email: trimmedEmail,
           topic,
           message: trimmedMessage,
-          createdAt: new Date().toISOString(),
-        });
-        window.localStorage.setItem(
-          "portfolio_inquiries",
-          JSON.stringify(stored)
-        );
-        setSubmitState("success");
+        }),
+      });
+      const data = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+      };
+
+      if (!response.ok || !data.ok) {
+        setSubmitState("error");
         setFeedback(
-          "Pesan tercatat di sesi lokal (mode demo tanpa Supabase). Anda juga dapat mengirim langsung lewat tombol email di bawah."
+          data.error ||
+            "Gagal mengirim pesan saat ini. Silakan coba lagi atau kirim langsung lewat email."
         );
+        return;
       }
+
+      setSubmitState("success");
+      setFeedback(
+        "Pesan Anda berhasil tersimpan di Supabase. Saya akan segera membalas via email."
+      );
 
       void trackPortfolioEvent({
         eventType: "contact_submit",

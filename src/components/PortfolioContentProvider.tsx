@@ -15,24 +15,24 @@ import {
 } from "@/data/portfolio";
 import type { StorageMode } from "@/lib/portfolio-storage";
 
-export const LOCAL_CMS_STORAGE_KEY = "ivan_portfolio_cms_v1";
 const CMS_BROADCAST_CHANNEL = "ivan-portfolio-cms";
 
 interface PortfolioContentContextValue {
   content: PortfolioContent;
   storageMode: StorageMode;
+  storageError?: string;
   isLoading: boolean;
   refresh: () => Promise<void>;
   setContentAndBroadcast: (
     nextContent: PortfolioContent,
-    nextStorageMode: StorageMode,
-    persistLocalFallback?: boolean
+    nextStorageMode: StorageMode
   ) => void;
 }
 
 const PortfolioContentContext = createContext<PortfolioContentContextValue>({
   content: DEFAULT_PORTFOLIO_CONTENT,
-  storageMode: "default",
+  storageMode: "supabase",
+  storageError: undefined,
   isLoading: true,
   refresh: async () => {},
   setContentAndBroadcast: () => {},
@@ -87,7 +87,10 @@ export function PortfolioContentProvider({
   const [content, setContent] = useState<PortfolioContent>(
     DEFAULT_PORTFOLIO_CONTENT
   );
-  const [storageMode, setStorageMode] = useState<StorageMode>("default");
+  const [storageMode, setStorageMode] = useState<StorageMode>("supabase");
+  const [storageError, setStorageError] = useState<string | undefined>(
+    undefined
+  );
   const [isLoading, setIsLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -99,40 +102,17 @@ export function PortfolioContentProvider({
       const data = (await response.json()) as {
         content?: PortfolioContent;
         storageMode?: StorageMode;
+        error?: string;
       };
-      const mode = data.storageMode ?? "default";
-      setStorageMode(mode);
-
-      if (mode === "default") {
-        try {
-          const localRaw = window.localStorage.getItem(LOCAL_CMS_STORAGE_KEY);
-          if (localRaw) {
-            setContent(mergeWithDefaults(JSON.parse(localRaw)));
-            return;
-          }
-        } catch {
-          // Ignore malformed localStorage
-        }
-      } else {
-        try {
-          window.localStorage.removeItem(LOCAL_CMS_STORAGE_KEY);
-        } catch {
-          // Ignore storage error
-        }
-      }
+      setStorageMode(data.storageMode ?? "unconfigured");
+      setStorageError(data.error);
 
       if (data.content) {
         setContent(mergeWithDefaults(data.content));
       }
     } catch {
-      try {
-        const localRaw = window.localStorage.getItem(LOCAL_CMS_STORAGE_KEY);
-        if (localRaw) {
-          setContent(mergeWithDefaults(JSON.parse(localRaw)));
-        }
-      } catch {
-        // Keep defaults
-      }
+      setStorageMode("unconfigured");
+      setStorageError("Gagal memuat data portofolio dari server.");
     } finally {
       setIsLoading(false);
     }
@@ -143,67 +123,34 @@ export function PortfolioContentProvider({
   }, [refresh]);
 
   useEffect(() => {
-    let channel: BroadcastChannel | null = null;
-    if (typeof BroadcastChannel !== "undefined") {
-      channel = new BroadcastChannel(CMS_BROADCAST_CHANNEL);
-      channel.onmessage = (event) => {
-        const payload = event.data as {
-          content?: PortfolioContent;
-          storageMode?: StorageMode;
-        } | null;
-        if (payload?.content) {
-          setContent(mergeWithDefaults(payload.content));
-          if (payload.storageMode) {
-            setStorageMode(payload.storageMode);
-          }
-        } else {
-          void refresh();
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel(CMS_BROADCAST_CHANNEL);
+    channel.onmessage = (event) => {
+      const payload = event.data as {
+        content?: PortfolioContent;
+        storageMode?: StorageMode;
+      } | null;
+      if (payload?.content) {
+        setContent(mergeWithDefaults(payload.content));
+        if (payload.storageMode) {
+          setStorageMode(payload.storageMode);
         }
-      };
-    }
-
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== LOCAL_CMS_STORAGE_KEY) return;
-      if (e.newValue) {
-        try {
-          setContent(mergeWithDefaults(JSON.parse(e.newValue)));
-        } catch {
-          // Ignore malformed JSON
-        }
+        setStorageError(undefined);
       } else {
         void refresh();
       }
     };
-
-    window.addEventListener("storage", onStorage);
     return () => {
-      channel?.close();
-      window.removeEventListener("storage", onStorage);
+      channel.close();
     };
   }, [refresh]);
 
   const setContentAndBroadcast = useCallback(
-    (
-      nextContent: PortfolioContent,
-      nextStorageMode: StorageMode,
-      persistLocalFallback = false
-    ) => {
+    (nextContent: PortfolioContent, nextStorageMode: StorageMode) => {
       const merged = mergeWithDefaults(nextContent);
       setContent(merged);
       setStorageMode(nextStorageMode);
-
-      try {
-        if (persistLocalFallback || nextStorageMode === "default") {
-          window.localStorage.setItem(
-            LOCAL_CMS_STORAGE_KEY,
-            JSON.stringify(merged)
-          );
-        } else {
-          window.localStorage.removeItem(LOCAL_CMS_STORAGE_KEY);
-        }
-      } catch {
-        // Ignore storage error
-      }
+      setStorageError(undefined);
 
       if (typeof BroadcastChannel !== "undefined") {
         const channel = new BroadcastChannel(CMS_BROADCAST_CHANNEL);
@@ -219,6 +166,7 @@ export function PortfolioContentProvider({
       value={{
         content,
         storageMode,
+        storageError,
         isLoading,
         refresh,
         setContentAndBroadcast,

@@ -17,10 +17,16 @@ export async function POST() {
       ok: true,
       ...result,
     });
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { ok: false, error: "Gagal mereset data portofolio." },
-      { status: 500 }
+      {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Gagal mereset data portofolio di Supabase.",
+      },
+      { status: 503 }
     );
   }
 }

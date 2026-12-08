@@ -60,6 +60,19 @@ export async function POST(request: Request) {
           : "anonymous",
     });
 
+    if (result.storageMode !== "supabase") {
+      return NextResponse.json(
+        {
+          ok: false,
+          storageMode: result.storageMode,
+          error:
+            result.error ||
+            "Gagal menyimpan event analytics ke Supabase.",
+        },
+        { status: 503 }
+      );
+    }
+
     return NextResponse.json({
       ok: true,
       storageMode: result.storageMode,

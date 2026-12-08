@@ -1,5 +1,3 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   createDefaultPortfolioContent,
@@ -7,25 +5,55 @@ import {
   type SiteProfile,
 } from "@/data/portfolio";
 
-export type StorageMode = "supabase" | "local-file" | "default";
-
-const LOCAL_DATA_DIR = path.join(process.cwd(), "data");
-const LOCAL_DATA_FILE = path.join(LOCAL_DATA_DIR, "portfolio-content.json");
+export type StorageMode = "supabase" | "unconfigured";
 
 export function getServerSupabaseClient(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key =
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = (
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  )?.trim();
 
-  if (!url || !key || url.includes("your-project-id")) {
+  if (
+    !url ||
+    !key ||
+    url.includes("your-project-id") ||
+    key.includes("your-supabase-")
+  ) {
     return null;
   }
 
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+export function formatSupabaseError(
+  error: { message?: string; code?: string } | null | undefined,
+  fallback: string
+): string {
+  const msg = error?.message?.trim() || "";
+  const code = error?.code?.trim() || "";
+
+  if (/invalid api key/i.test(msg)) {
+    return `API key Supabase tidak valid. Pastikan NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (atau SUPABASE_SERVICE_ROLE_KEY) terisi lengkap di .env.local. (${msg})`;
+  }
+  if (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    /does not exist|schema cache/i.test(msg)
+  ) {
+    return `Tabel atau bucket Supabase belum dibuat. Jalankan supabase/schema.sql di SQL Editor Supabase terlebih dahulu. (${msg})`;
+  }
+  if (
+    code === "42501" ||
+    /row-level security|permission denied/i.test(msg)
+  ) {
+    return `Akses ditolak oleh RLS/permission Supabase. Jalankan ulang supabase/schema.sql atau tambahkan SUPABASE_SERVICE_ROLE_KEY. (${msg})`;
+  }
+
+  return msg ? `${fallback} (${msg})` : fallback;
 }
 
 function asArray<T>(value: unknown, fallback: T[]): T[] {
@@ -72,101 +100,108 @@ export function normalizePortfolioContent(raw: unknown): PortfolioContent {
 export async function readPortfolioContent(): Promise<{
   content: PortfolioContent;
   storageMode: StorageMode;
+  error?: string;
 }> {
   const supabase = getServerSupabaseClient();
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("portfolio_cms")
-        .select("content, updated_at")
-        .eq("id", "main")
-        .maybeSingle();
-
-      if (!error && data?.content) {
-        const normalized = normalizePortfolioContent(data.content);
-        if (!normalized.updatedAt && typeof data.updated_at === "string") {
-          normalized.updatedAt = data.updated_at;
-        }
-        return { content: normalized, storageMode: "supabase" };
-      }
-    } catch {
-      // Fall through to local file or default content
-    }
+  if (!supabase) {
+    return {
+      content: createDefaultPortfolioContent(),
+      storageMode: "unconfigured",
+      error: "Environment Supabase belum dikonfigurasi.",
+    };
   }
 
   try {
-    const fileText = await fs.readFile(LOCAL_DATA_FILE, "utf8");
-    const parsed = JSON.parse(fileText) as unknown;
-    return {
-      content: normalizePortfolioContent(parsed),
-      storageMode: "local-file",
-    };
-  } catch {
-    // Fall back to default portfolio data
-  }
+    const { data, error } = await supabase
+      .from("portfolio_cms")
+      .select("content, updated_at")
+      .eq("id", "main")
+      .maybeSingle();
 
-  return {
-    content: createDefaultPortfolioContent(),
-    storageMode: "default",
-  };
+    if (error) {
+      return {
+        content: createDefaultPortfolioContent(),
+        storageMode: "unconfigured",
+        error: formatSupabaseError(
+          error,
+          "Gagal membaca data CMS dari Supabase."
+        ),
+      };
+    }
+
+    if (!data?.content) {
+      const defaults = createDefaultPortfolioContent();
+      defaults.updatedAt = new Date().toISOString();
+
+      const { error: seedError } = await supabase.from("portfolio_cms").upsert(
+        {
+          id: "main",
+          content: defaults,
+          updated_at: defaults.updatedAt,
+        },
+        { onConflict: "id" }
+      );
+
+      if (seedError) {
+        return {
+          content: defaults,
+          storageMode: "unconfigured",
+          error: formatSupabaseError(
+            seedError,
+            "Gagal menginisialisasi data awal ke Supabase."
+          ),
+        };
+      }
+
+      return { content: defaults, storageMode: "supabase" };
+    }
+
+    const normalized = normalizePortfolioContent(data.content);
+    if (!normalized.updatedAt && typeof data.updated_at === "string") {
+      normalized.updatedAt = data.updated_at;
+    }
+
+    return { content: normalized, storageMode: "supabase" };
+  } catch (err) {
+    return {
+      content: createDefaultPortfolioContent(),
+      storageMode: "unconfigured",
+      error:
+        err instanceof Error ? err.message : "Gagal terhubung ke Supabase.",
+    };
+  }
 }
 
 export async function writePortfolioContent(nextContent: unknown): Promise<{
   content: PortfolioContent;
   storageMode: StorageMode;
-  warning?: string;
 }> {
   const normalized = normalizePortfolioContent(nextContent);
   normalized.updatedAt = new Date().toISOString();
 
-  let supabaseSaved = false;
-  let localSaved = false;
-
   const supabase = getServerSupabaseClient();
-  if (supabase) {
-    try {
-      const { error } = await supabase.from("portfolio_cms").upsert(
-        {
-          id: "main",
-          content: normalized,
-          updated_at: normalized.updatedAt,
-        },
-        { onConflict: "id" }
-      );
-      if (!error) {
-        supabaseSaved = true;
-      }
-    } catch {
-      supabaseSaved = false;
-    }
-  }
-
-  try {
-    await fs.mkdir(LOCAL_DATA_DIR, { recursive: true });
-    await fs.writeFile(
-      LOCAL_DATA_FILE,
-      JSON.stringify(normalized, null, 2),
-      "utf8"
+  if (!supabase) {
+    throw new Error(
+      "Environment Supabase belum dikonfigurasi. Lengkapi .env.local terlebih dahulu."
     );
-    localSaved = true;
-  } catch {
-    localSaved = false;
   }
 
-  if (supabaseSaved) {
-    return { content: normalized, storageMode: "supabase" };
+  const { error } = await supabase.from("portfolio_cms").upsert(
+    {
+      id: "main",
+      content: normalized,
+      updated_at: normalized.updatedAt,
+    },
+    { onConflict: "id" }
+  );
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(error, "Gagal menyimpan konten portofolio ke Supabase.")
+    );
   }
 
-  if (localSaved) {
-    return { content: normalized, storageMode: "local-file" };
-  }
-
-  return {
-    content: normalized,
-    storageMode: "default",
-    warning:
-      "Filesystem server bersifat read-only dan Supabase belum aktif. Perubahan disimpan di browser lokal; gunakan Export JSON atau hubungkan Supabase untuk persistensi permanen.",
-  };
+  return { content: normalized, storageMode: "supabase" };
 }
 
 export async function resetPortfolioContent(): Promise<{
@@ -176,34 +211,27 @@ export async function resetPortfolioContent(): Promise<{
   const defaults = createDefaultPortfolioContent();
   defaults.updatedAt = new Date().toISOString();
 
-  let supabaseReset = false;
   const supabase = getServerSupabaseClient();
-  if (supabase) {
-    try {
-      const { error } = await supabase.from("portfolio_cms").upsert(
-        {
-          id: "main",
-          content: defaults,
-          updated_at: defaults.updatedAt,
-        },
-        { onConflict: "id" }
-      );
-      if (!error) {
-        supabaseReset = true;
-      }
-    } catch {
-      supabaseReset = false;
-    }
+  if (!supabase) {
+    throw new Error(
+      "Environment Supabase belum dikonfigurasi. Lengkapi .env.local terlebih dahulu."
+    );
   }
 
-  try {
-    await fs.unlink(LOCAL_DATA_FILE);
-  } catch {
-    // Ignore when local file does not exist
+  const { error } = await supabase.from("portfolio_cms").upsert(
+    {
+      id: "main",
+      content: defaults,
+      updated_at: defaults.updatedAt,
+    },
+    { onConflict: "id" }
+  );
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(error, "Gagal mereset data portofolio di Supabase.")
+    );
   }
 
-  return {
-    content: defaults,
-    storageMode: supabaseReset ? "supabase" : "default",
-  };
+  return { content: defaults, storageMode: "supabase" };
 }

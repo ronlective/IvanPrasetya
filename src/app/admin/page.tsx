@@ -8,7 +8,7 @@ import type { PortfolioContent } from "@/data/portfolio";
 import type { StorageMode } from "@/lib/portfolio-storage";
 
 export default function AdminPage() {
-  const { content, storageMode, setContentAndBroadcast, refresh } =
+  const { content, storageMode, storageError, setContentAndBroadcast, refresh } =
     usePortfolioContent();
 
   const [authLoading, setAuthLoading] = useState(true);
@@ -80,12 +80,8 @@ export default function AdminPage() {
         return;
       }
 
-      const nextMode = data.storageMode ?? "default";
-      setContentAndBroadcast(
-        data.content,
-        nextMode,
-        nextMode === "default"
-      );
+      const nextMode = data.storageMode ?? "unconfigured";
+      setContentAndBroadcast(data.content, nextMode);
 
       if (data.warning) {
         setStatusBanner({
@@ -129,7 +125,10 @@ export default function AdminPage() {
         return;
       }
 
-      setContentAndBroadcast(data.content, data.storageMode ?? "default", false);
+      setContentAndBroadcast(
+        data.content,
+        data.storageMode ?? "unconfigured"
+      );
       setStatusBanner({
         type: "success",
         text: "Seluruh konten berhasil dikembalikan ke data bawaan.",
@@ -174,6 +173,7 @@ export default function AdminPage() {
     <AdminShell
       content={content}
       storageMode={storageMode}
+      storageError={storageError}
       isSaving={isSaving}
       statusBanner={statusBanner}
       onDismissBanner={() => setStatusBanner(null)}

@@ -2,13 +2,10 @@
 
 import type {
   AnalyticsDevice,
-  AnalyticsEvent,
   AnalyticsEventType,
 } from "@/lib/analytics-types";
 
-export const LOCAL_ANALYTICS_STORAGE_KEY = "ivan_portfolio_analytics_v1";
 const VISITOR_ID_STORAGE_KEY = "ivan_portfolio_vid";
-const MAX_LOCAL_FALLBACK_EVENTS = 500;
 
 function getOrCreateVisitorId(): string {
   try {
@@ -51,23 +48,6 @@ function detectReferrer(): string {
   }
 }
 
-function saveLocalFallbackEvent(event: AnalyticsEvent): void {
-  try {
-    const raw = window.localStorage.getItem(LOCAL_ANALYTICS_STORAGE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as AnalyticsEvent[]) : [];
-    const next = [event, ...(Array.isArray(parsed) ? parsed : [])].slice(
-      0,
-      MAX_LOCAL_FALLBACK_EVENTS
-    );
-    window.localStorage.setItem(
-      LOCAL_ANALYTICS_STORAGE_KEY,
-      JSON.stringify(next)
-    );
-  } catch {
-    // Ignore storage error
-  }
-}
-
 export async function trackPortfolioEvent(input: {
   eventType: AnalyticsEventType;
   path?: string;
@@ -90,20 +70,12 @@ export async function trackPortfolioEvent(input: {
   };
 
   try {
-    const response = await fetch("/api/analytics/track", {
+    await fetch("/api/analytics/track", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       keepalive: true,
     });
-    if (!response.ok) return;
-    const data = (await response.json()) as {
-      storageMode?: string;
-      event?: AnalyticsEvent;
-    };
-    if (data.storageMode === "default" && data.event) {
-      saveLocalFallbackEvent(data.event);
-    }
   } catch {
     // Analytics must never interrupt user interactions
   }

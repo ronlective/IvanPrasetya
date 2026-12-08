@@ -29,13 +29,14 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const rangeDays = parseRangeDays(searchParams.get("days"));
-    const { events, storageMode } = await readAnalyticsEvents();
+    const { events, storageMode, error } = await readAnalyticsEvents();
     const summary = computeAnalyticsSummary(events, rangeDays);
 
     return NextResponse.json(
       {
         ok: true,
         storageMode,
+        error,
         events,
         summary,
       },
@@ -45,9 +46,15 @@ export async function GET(request: Request) {
         },
       }
     );
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { ok: false, error: "Gagal mengambil data analytics." },
+      {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Gagal mengambil data analytics dari Supabase.",
+      },
       { status: 500 }
     );
   }
@@ -65,10 +72,16 @@ export async function DELETE() {
   try {
     const result = await clearAnalyticsEvents();
     return NextResponse.json({ ok: true, ...result });
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { ok: false, error: "Gagal mereset data analytics." },
-      { status: 500 }
+      {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Gagal mereset data analytics di Supabase.",
+      },
+      { status: 503 }
     );
   }
 }

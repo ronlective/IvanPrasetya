@@ -68,7 +68,9 @@ export default function ImageUploadField({
       }
 
       onChange(data.url);
-      setUploadNote(data.warning || "Gambar berhasil diunggah.");
+      setUploadNote(
+        data.warning || "Gambar berhasil diunggah ke Supabase Storage."
+      );
     } catch {
       setUploadError("Terjadi gangguan saat mengunggah gambar.");
     } finally {
