@@ -25,6 +25,7 @@ export interface PortfolioProject {
     | "blue-analytics"
     | "clean-commerce"
     | "mobile-fintech";
+  coverImage?: string;
   featured?: boolean;
   liveUrl?: string;
   repoUrl?: string;
@@ -101,7 +102,44 @@ export interface OrganizationItem {
   isPlaceholder?: boolean;
 }
 
-export const SITE_PROFILE = {
+export interface SocialLink {
+  name: string;
+  href: string;
+  label: string;
+}
+
+export interface SiteProfile {
+  firstName: string;
+  lastName: string;
+  brandName: string;
+  fullName: string;
+  roleTitle: string;
+  heroSummary: string;
+  portraitUrl: string;
+  location: string;
+  email: string;
+  availability: string;
+  availabilityId: string;
+  shortBio: string;
+  aboutTitle: string;
+  aboutBody: string;
+  socials: SocialLink[];
+}
+
+export interface PortfolioContent {
+  profile: SiteProfile;
+  projects: PortfolioProject[];
+  certificates: CertificateItem[];
+  internships: InternshipItem[];
+  organizations: OrganizationItem[];
+  explorations: ExplorationItem[];
+  timelinePhases: TimelinePhase[];
+  principles: PrincipleItem[];
+  skillGroups: SkillGroup[];
+  updatedAt?: string;
+}
+
+export const SITE_PROFILE: SiteProfile = {
   firstName: "IVAN",
   lastName: "PRASETYA",
   brandName: "Ivan Prasetya.",
@@ -109,6 +147,7 @@ export const SITE_PROFILE = {
   roleTitle: "UI/UX Designer, Web Developer & Prompt Engineer",
   heroSummary:
     "Merancang antarmuka di Figma, membangun website Next.js yang cepat, serta meramu prompt AI yang terstruktur dan efektif.",
+  portraitUrl: "/images/hero-portrait.png",
   location: "Yogyakarta, Indonesia",
   email: "ivan.prasetya@example.com",
   availability: "Available for New Project",
@@ -124,7 +163,7 @@ export const SITE_PROFILE = {
     { name: "LinkedIn", href: "https://linkedin.com", label: "LinkedIn Ivan Prasetya" },
     { name: "GitHub", href: "https://github.com", label: "GitHub Ivan Prasetya" },
   ],
-} as const;
+};
 
 export const TECH_STACK_STRIP = [
   { name: "Next.js", key: "nextjs" },
@@ -660,3 +699,19 @@ export const ORGANIZATIONS: OrganizationItem[] = [
     isPlaceholder: true,
   },
 ];
+
+export const DEFAULT_PORTFOLIO_CONTENT: PortfolioContent = {
+  profile: SITE_PROFILE,
+  projects: ALL_PROJECTS,
+  certificates: CERTIFICATES,
+  internships: INTERNSHIPS,
+  organizations: ORGANIZATIONS,
+  explorations: UI_EXPLORATIONS,
+  timelinePhases: TIMELINE_PHASES,
+  principles: PRINCIPLES,
+  skillGroups: SKILL_GROUPS,
+};
+
+export function createDefaultPortfolioContent(): PortfolioContent {
+  return JSON.parse(JSON.stringify(DEFAULT_PORTFOLIO_CONTENT)) as PortfolioContent;
+}

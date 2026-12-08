@@ -5,13 +5,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { SITE_PROFILE } from "@/data/portfolio";
+import { usePortfolioContent } from "@/components/PortfolioContentProvider";
 
 interface NavbarProps {
   onOpenContact: () => void;
 }
 
 export default function Navbar({ onOpenContact }: NavbarProps) {
+  const { content } = usePortfolioContent();
+  const profile = content.profile;
   const pathname = usePathname();
   const isProjectsPage = pathname === "/projects";
   const [activeSection, setActiveSection] = useState("home");
@@ -97,7 +99,7 @@ export default function Navbar({ onOpenContact }: NavbarProps) {
           href="/"
           className="font-[family-name:var(--font-lato)] text-[22px] sm:text-[24px] font-black tracking-[-0.02em] text-[#383838] transition-colors hover:text-[#0041E8]"
         >
-          {SITE_PROFILE.fullName}
+          {profile.fullName}
         </Link>
 
         {/* Center Minimalist Figma Navigation */}

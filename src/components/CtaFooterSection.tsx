@@ -3,7 +3,8 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { SITE_PROFILE } from "@/data/portfolio";
+import { usePortfolioContent } from "@/components/PortfolioContentProvider";
+import { trackPortfolioEvent } from "@/lib/analytics-client";
 
 interface CtaFooterSectionProps {
   onOpenContact: () => void;
@@ -47,6 +48,9 @@ function FooterSocialIcon({ name }: { name: string }) {
 export default function CtaFooterSection({
   onOpenContact,
 }: CtaFooterSectionProps) {
+  const { content } = usePortfolioContent();
+  const profile = content.profile;
+
   return (
     <footer id="kontak" className="bg-white pt-10">
       {/* Floating Blue CTA Banner with Scroll Reveal */}
@@ -106,21 +110,29 @@ export default function CtaFooterSection({
               href="/"
               className="font-[family-name:var(--font-lato)] text-[24px] font-black tracking-[-0.02em] text-[#383838] transition-colors hover:text-[#0041E8]"
             >
-              {SITE_PROFILE.brandName}
+              {profile.brandName}
             </Link>
             <p className="mt-4 max-w-[320px] text-[15px] leading-[1.75] text-[#516371]">
-              Portofolio pribadi {SITE_PROFILE.fullName}. Spesialis UI/UX
+              Portofolio pribadi {profile.fullName}. Spesialis UI/UX
               Designer, Web Developer (Next.js &amp; TypeScript), serta Prompt
               Engineer.
             </p>
             <div className="mt-6 flex items-center gap-3">
-              {SITE_PROFILE.socials.map((social) => (
+              {profile.socials.map((social) => (
                 <motion.a
                   key={social.name}
                   href={social.href}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={social.label}
+                  onClick={() => {
+                    void trackPortfolioEvent({
+                      eventType: "social_click",
+                      path: "/",
+                      targetId: social.name.toLowerCase(),
+                      targetLabel: social.name,
+                    });
+                  }}
                   whileHover={{ y: -2, scale: 1.06 }}
                   whileTap={{ scale: 0.94 }}
                   className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#E5EBF3] bg-white text-[#202020] transition-colors hover:border-[#0041E8] hover:text-[#0041E8]"
@@ -152,6 +164,11 @@ export default function CtaFooterSection({
               <li>
                 <Link href="/projects" className="inline-block py-0.5 hover:text-[#0041E8]">
                   Semua Proyek
+                </Link>
+              </li>
+              <li>
+                <Link href="/admin" className="inline-block py-0.5 hover:text-[#0041E8]">
+                  Admin CMS
                 </Link>
               </li>
             </ul>
@@ -200,10 +217,10 @@ export default function CtaFooterSection({
                   <path d="M3 7l9 6 9-6" />
                 </svg>
                 <a
-                  href={`mailto:${SITE_PROFILE.email}`}
+                  href={`mailto:${profile.email}`}
                   className="break-all hover:text-[#0041E8]"
                 >
-                  {SITE_PROFILE.email}
+                  {profile.email}
                 </a>
               </li>
               <li className="flex items-start gap-3">
@@ -220,7 +237,7 @@ export default function CtaFooterSection({
                   <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z" />
                   <circle cx="12" cy="11" r="2.2" />
                 </svg>
-                <span>{SITE_PROFILE.location}</span>
+                <span>{profile.location}</span>
               </li>
               <li className="flex items-start gap-3">
                 <svg
@@ -236,7 +253,7 @@ export default function CtaFooterSection({
                   <circle cx="12" cy="12" r="9" />
                   <path d="M12 7v5l3 2" />
                 </svg>
-                <span>{SITE_PROFILE.availabilityId}</span>
+                <span>{profile.availabilityId}</span>
               </li>
             </ul>
           </div>
@@ -244,7 +261,7 @@ export default function CtaFooterSection({
 
         <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-[#EEF2F7] pt-6 text-[13.5px] text-[#516371] sm:flex-row sm:items-center">
           <p>Dibangun dengan Next.js, Tailwind CSS &amp; Framer Motion.</p>
-          <p>&copy; 2026 {SITE_PROFILE.fullName}. All rights reserved.</p>
+          <p>&copy; 2026 {profile.fullName}. All rights reserved.</p>
         </div>
       </div>
     </footer>

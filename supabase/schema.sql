@@ -124,3 +124,62 @@ insert into public.profile_settings (
   'B.Sc. in Informatics [PLACEHOLDER - EDIT IN DB]',
   'Web Architecture, Relational Databases & Graph Algorithms'
 ) on conflict (id) do nothing;
+
+-- 6. Portfolio CMS JSON Store (Admin Dashboard)
+create table if not exists public.portfolio_cms (
+  id text primary key default 'main',
+  content jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.portfolio_cms enable row level security;
+
+create policy "Allow public read on portfolio_cms"
+  on public.portfolio_cms for select
+  to anon, authenticated
+  using (true);
+
+-- Note: For production security, configure SUPABASE_SERVICE_ROLE_KEY on the server
+-- instead of exposing public write access. If you rely solely on the anon key,
+-- restrict writes or use authenticated Supabase users as appropriate.
+create policy "Allow server studio write on portfolio_cms"
+  on public.portfolio_cms for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+-- 7. Portfolio Analytics Events Table
+create table if not exists public.portfolio_analytics (
+  id uuid primary key default gen_random_uuid(),
+  event_type text not null check (event_type in ('page_view', 'project_open', 'certificate_open', 'social_click', 'contact_submit')),
+  path text not null default '/',
+  target_id text,
+  target_label text,
+  device text not null default 'desktop',
+  referrer text not null default 'Direct',
+  visitor_id text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_portfolio_analytics_created_at
+  on public.portfolio_analytics (created_at desc);
+
+create index if not exists idx_portfolio_analytics_event_type
+  on public.portfolio_analytics (event_type);
+
+alter table public.portfolio_analytics enable row level security;
+
+create policy "Allow public insert on portfolio_analytics"
+  on public.portfolio_analytics for insert
+  to anon, authenticated
+  with check (true);
+
+create policy "Allow public read on portfolio_analytics"
+  on public.portfolio_analytics for select
+  to anon, authenticated
+  using (true);
+
+create policy "Allow admin delete on portfolio_analytics"
+  on public.portfolio_analytics for delete
+  to anon, authenticated
+  using (true);

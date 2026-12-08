@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { SITE_PROFILE } from "@/data/portfolio";
+import { usePortfolioContent } from "@/components/PortfolioContentProvider";
+import { trackPortfolioEvent } from "@/lib/analytics-client";
 import { getSupabaseClient } from "@/lib/supabase";
 
 interface ContactModalProps {
@@ -17,6 +18,8 @@ interface ContactModalProps {
 type SubmitState = "idle" | "submitting" | "success" | "error";
 
 export default function ContactModal({ open, onClose }: ContactModalProps) {
+  const { content } = usePortfolioContent();
+  const profile = content.profile;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [topic, setTopic] = useState("Proyek Website");
@@ -93,6 +96,12 @@ export default function ContactModal({ open, onClose }: ContactModalProps) {
           "Pesan tercatat di sesi lokal (mode demo tanpa Supabase). Anda juga dapat mengirim langsung lewat tombol email di bawah."
         );
       }
+
+      void trackPortfolioEvent({
+        eventType: "contact_submit",
+        targetId: topic,
+        targetLabel: topic,
+      });
 
       setName("");
       setEmail("");
@@ -275,7 +284,7 @@ export default function ContactModal({ open, onClose }: ContactModalProps) {
 
               <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
                 <a
-                  href={`mailto:${SITE_PROFILE.email}?subject=${encodeURIComponent(
+                  href={`mailto:${profile.email}?subject=${encodeURIComponent(
                     `[${topic}] Diskusi Portofolio`
                   )}`}
                   className="inline-flex min-h-[44px] items-center justify-center text-[14px] font-medium text-[#516371] underline underline-offset-4 hover:text-[#0041E8]"

@@ -12,13 +12,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import LogoCloudSwap from "@/components/ui/logo-clouds";
-import {
-  CERTIFICATES,
-  INTERNSHIPS,
-  ORGANIZATIONS,
-  SITE_PROFILE,
-  type CertificateItem,
-} from "@/data/portfolio";
+import { usePortfolioContent } from "@/components/PortfolioContentProvider";
+import { type CertificateItem } from "@/data/portfolio";
+import { trackPortfolioEvent } from "@/lib/analytics-client";
 
 interface AboutClusterSectionProps {
   onOpenContact: () => void;
@@ -83,6 +79,12 @@ const ABOUT_TABS: { id: AboutTab; label: string }[] = [
 export default function AboutClusterSection({
   onOpenContact,
 }: AboutClusterSectionProps) {
+  const { content } = usePortfolioContent();
+  const profile = content.profile;
+  const certificates = content.certificates;
+  const internships = content.internships;
+  const organizations = content.organizations;
+
   const [activeRole, setActiveRole] = useState<RoleFocus>("uiux");
   const [activeTab, setActiveTab] = useState<AboutTab>("skills");
   const [previewCert, setPreviewCert] = useState<CertificateItem | null>(null);
@@ -126,7 +128,7 @@ export default function AboutClusterSection({
             id="about-heading"
             className="mt-5 max-w-[980px] text-[clamp(1.6rem,1.1rem+2vw,2.75rem)] font-bold leading-[1.35] tracking-[-0.025em] text-foreground"
           >
-            Saya {SITE_PROFILE.fullName} dari {SITE_PROFILE.location}, seorang{" "}
+            Saya {profile.fullName} dari {profile.location}, seorang{" "}
             <button
               type="button"
               onMouseEnter={() => setActiveRole("uiux")}
@@ -275,28 +277,32 @@ export default function AboutClusterSection({
                       Sertifikat &amp; Pelatihan
                     </h3>
                     <p className="mt-1.5 text-sm text-muted-foreground">
-                      Klik foto sertifikat untuk memperbesar. Ganti path gambar
-                      asli pada array{" "}
-                      <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-foreground">
-                        CERTIFICATES
-                      </code>{" "}
-                      di{" "}
-                      <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-foreground">
-                        src/data/portfolio.ts
-                      </code>
-                      .
+                      Klik kartu sertifikat untuk memperbesar pratinjau.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                    {CERTIFICATES.map((cert) => (
+                  {certificates.length === 0 ? (
+                    <div className="rounded-2xl border border-border bg-muted/40 p-8 text-center text-sm text-muted-foreground">
+                      Belum ada sertifikat yang ditampilkan.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                      {certificates.map((cert) => (
                       <Card
                         key={cert.id}
                         className="group overflow-hidden rounded-2xl border-border bg-card py-0 transition-all hover:border-primary hover:shadow-[0_14px_32px_rgba(15,23,42,0.07)]"
                       >
                         <button
                           type="button"
-                          onClick={() => setPreviewCert(cert)}
+                          onClick={() => {
+                            setPreviewCert(cert);
+                            void trackPortfolioEvent({
+                              eventType: "certificate_open",
+                              path: "/",
+                              targetId: cert.id,
+                              targetLabel: cert.title,
+                            });
+                          }}
                           className="block w-full cursor-pointer text-left"
                         >
                           <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
@@ -335,7 +341,8 @@ export default function AboutClusterSection({
                         </button>
                       </Card>
                     ))}
-                  </div>
+                    </div>
+                  )}
                 </motion.div>
               )}
 
@@ -358,7 +365,7 @@ export default function AboutClusterSection({
                   </div>
 
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                    {INTERNSHIPS.map((item) => (
+                    {internships.map((item) => (
                       <Card
                         key={item.id}
                         className="rounded-2xl border-border bg-card p-6"
@@ -416,7 +423,7 @@ export default function AboutClusterSection({
                   </div>
 
                   <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                    {ORGANIZATIONS.map((org) => (
+                    {organizations.map((org) => (
                       <Card
                         key={org.id}
                         className="rounded-2xl border-border bg-card p-6"
@@ -509,6 +516,20 @@ export default function AboutClusterSection({
                     alt={`Foto sertifikat ${previewCert.title}`}
                     className="max-h-[60dvh] w-full object-contain"
                   />
+                </div>
+              )}
+
+              {previewCert.credentialUrl && (
+                <div className="mt-5 flex justify-end">
+                  <a
+                    href={previewCert.credentialUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#0035BF]"
+                  >
+                    <span>Lihat Kredensial Resmi</span>
+                    <span aria-hidden="true">&#8599;</span>
+                  </a>
                 </div>
               )}
             </motion.div>

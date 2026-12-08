@@ -2,13 +2,21 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
-import { PRINCIPLES } from "@/data/portfolio";
+import { usePortfolioContent } from "@/components/PortfolioContentProvider";
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
 export default function PrinciplesQuoteSection() {
+  const { content } = usePortfolioContent();
+  const principles = content.principles;
   const [activeIndex, setActiveIndex] = useState(0);
-  const current = PRINCIPLES[activeIndex];
+
+  if (principles.length === 0) {
+    return null;
+  }
+
+  const safeIndex = activeIndex < principles.length ? activeIndex : 0;
+  const current = principles[safeIndex];
 
   return (
     <section
@@ -43,8 +51,8 @@ export default function PrinciplesQuoteSection() {
           aria-label="Pilih prinsip kerja"
           className="mt-8 flex flex-wrap items-center justify-center gap-2.5"
         >
-          {PRINCIPLES.map((item, idx) => {
-            const selected = idx === activeIndex;
+          {principles.map((item, idx) => {
+            const selected = idx === safeIndex;
             return (
               <button
                 key={item.id}

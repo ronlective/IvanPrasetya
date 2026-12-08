@@ -3,7 +3,9 @@
 import { motion, useScroll, useTransform } from "framer-motion";
 import { useRef, useState, type MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { SITE_PROFILE, TECH_STACK_STRIP } from "@/data/portfolio";
+import { usePortfolioContent } from "@/components/PortfolioContentProvider";
+import { TECH_STACK_STRIP } from "@/data/portfolio";
+import { trackPortfolioEvent } from "@/lib/analytics-client";
 
 interface HeroSectionProps {
   onOpenContact: () => void;
@@ -117,6 +119,9 @@ function TechBadgeLogo({ techKey, name }: { techKey: string; name: string }) {
 }
 
 export default function HeroSection({ onOpenContact }: HeroSectionProps) {
+  const { content } = usePortfolioContent();
+  const profile = content.profile;
+  const portraitSrc = profile.portraitUrl || "/images/hero-portrait.png";
   const [spotlight, setSpotlight] = useState({ x: 50, y: 24 });
   const [isHoveringPortrait, setIsHoveringPortrait] = useState(false);
   const heroStageRef = useRef<HTMLDivElement | null>(null);
@@ -152,7 +157,7 @@ export default function HeroSection({ onOpenContact }: HeroSectionProps) {
         {/* Layer 1 (z-0): Giant Split Display Name BEHIND the portrait with scroll parallax */}
         <motion.h1
           id="hero-display-name"
-          aria-label={`${SITE_PROFILE.firstName} ${SITE_PROFILE.lastName}`}
+          aria-label={`${profile.firstName} ${profile.lastName}`}
           style={{ y: titleParallaxY, opacity: titleOpacity }}
           className="relative z-0 select-none text-center text-[clamp(3.1rem,1.4rem+8.4vw,8.8rem)] font-extrabold leading-[0.94] tracking-[-0.02em] uppercase lg:pointer-events-none lg:absolute lg:inset-x-0 lg:top-[11%] xl:top-[13%]"
         >
@@ -162,7 +167,7 @@ export default function HeroSection({ onOpenContact }: HeroSectionProps) {
             transition={{ duration: 0.7, ease: EASE_EDITORIAL }}
             className="hero-name-stroke mr-[0.16em] inline-block"
           >
-            {SITE_PROFILE.firstName}
+            {profile.firstName}
           </motion.span>
           <motion.span
             initial={{ x: 28, opacity: 0 }}
@@ -170,7 +175,7 @@ export default function HeroSection({ onOpenContact }: HeroSectionProps) {
             transition={{ duration: 0.7, delay: 0.08, ease: EASE_EDITORIAL }}
             className="hero-name-solid inline-block"
           >
-            {SITE_PROFILE.lastName}
+            {profile.lastName}
           </motion.span>
         </motion.h1>
 
@@ -191,8 +196,8 @@ export default function HeroSection({ onOpenContact }: HeroSectionProps) {
           >
             {/* Single clean grayscale base portrait (clean DOM for extensions & fast decode) */}
             <img
-              src="/images/hero-portrait.png"
-              alt={`Potret ${SITE_PROFILE.fullName}`}
+              src={portraitSrc}
+              alt={`Potret ${profile.fullName}`}
               width={1024}
               height={1024}
               loading="eager"
@@ -202,7 +207,7 @@ export default function HeroSection({ onOpenContact }: HeroSectionProps) {
             {/* Mount natural-color spotlight layer ONLY while hovering portrait */}
             {isHoveringPortrait && (
               <img
-                src="/images/hero-portrait.png"
+                src={portraitSrc}
                 alt=""
                 aria-hidden="true"
                 width={1024}
@@ -233,10 +238,10 @@ export default function HeroSection({ onOpenContact }: HeroSectionProps) {
             className="lg:pointer-events-auto lg:max-w-[325px] lg:pb-14 xl:pb-18"
           >
             <h2 className="text-[22px] sm:text-[25px] xl:text-[27px] font-bold leading-[1.24] tracking-[-0.02em] text-[#222222]">
-              {SITE_PROFILE.roleTitle}
+              {profile.roleTitle}
             </h2>
             <p className="mt-3 max-w-[285px] text-[15px] leading-[1.68] text-[#516371]">
-              {SITE_PROFILE.heroSummary}
+              {profile.heroSummary}
             </p>
             <div className="mt-6">
               <motion.div
@@ -256,13 +261,21 @@ export default function HeroSection({ onOpenContact }: HeroSectionProps) {
           {/* Bottom-Right Column: Vertical Stack of 4 White Social Pills */}
           <div id="hero-social-stack" className="lg:pointer-events-auto">
             <div className="flex flex-wrap gap-2.5 lg:flex-col lg:items-end lg:gap-3">
-              {SITE_PROFILE.socials.map((social, idx) => (
+              {profile.socials.map((social, idx) => (
                 <motion.a
                   key={social.name}
                   href={social.href}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={social.label}
+                  onClick={() => {
+                    void trackPortfolioEvent({
+                      eventType: "social_click",
+                      path: "/",
+                      targetId: social.name.toLowerCase(),
+                      targetLabel: social.name,
+                    });
+                  }}
                   initial={{ x: 22, opacity: 0 }}
                   animate={{ x: 0, opacity: 1 }}
                   transition={{

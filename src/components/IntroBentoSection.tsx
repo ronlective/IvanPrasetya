@@ -4,12 +4,7 @@ import { motion } from "framer-motion";
 import AnimatedCounter from "@/components/AnimatedCounter";
 import { Button } from "@/components/ui/button";
 import { LOGOS } from "@/components/ui/logo-clouds-utils/logos";
-import {
-  ALL_PROJECTS,
-  CERTIFICATES,
-  SITE_PROFILE,
-  UI_EXPLORATIONS,
-} from "@/data/portfolio";
+import { usePortfolioContent } from "@/components/PortfolioContentProvider";
 
 interface IntroBentoSectionProps {
   onOpenContact: () => void;
@@ -20,10 +15,12 @@ const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 export default function IntroBentoSection({
   onOpenContact,
 }: IntroBentoSectionProps) {
+  const { content } = usePortfolioContent();
+  const profile = content.profile;
   const stats = [
-    { id: "projects", value: ALL_PROJECTS.length, suffix: "+", label: "Complete Project" },
-    { id: "explorations", value: UI_EXPLORATIONS.length, suffix: "+", label: "UI Exploration" },
-    { id: "certificates", value: CERTIFICATES.length, suffix: "+", label: "Sertifikat" },
+    { id: "projects", value: content.projects.length, suffix: "+", label: "Complete Project" },
+    { id: "explorations", value: content.explorations.length, suffix: "+", label: "UI Exploration" },
+    { id: "certificates", value: content.certificates.length, suffix: "+", label: "Sertifikat" },
     { id: "skills", value: LOGOS.length, suffix: "+", label: "Skill App & Tools" },
   ];
 
@@ -50,8 +47,8 @@ export default function IntroBentoSection({
 
             {/* White-outlined sticker portrait cutout nudged cleanly right of heading */}
             <img
-              src="/images/hero-portrait.png"
-              alt={`Potret ${SITE_PROFILE.fullName}`}
+              src={profile.portraitUrl || "/images/hero-portrait.png"}
+              alt={`Potret ${profile.fullName}`}
               width={1024}
               height={1024}
               loading="eager"

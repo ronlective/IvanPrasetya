@@ -13,11 +13,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { usePortfolioContent } from "@/components/PortfolioContentProvider";
 import {
-  ALL_PROJECTS,
   type PortfolioProject,
   type ProjectCategory,
 } from "@/data/portfolio";
+import { trackPortfolioEvent } from "@/lib/analytics-client";
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
@@ -30,6 +31,8 @@ const CATEGORIES: ProjectCategory[] = [
 ];
 
 export default function ProjectsPage() {
+  const { content } = usePortfolioContent();
+  const allProjects = content.projects;
   const [contactOpen, setContactOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] =
     useState<ProjectCategory>("Semua");
@@ -40,23 +43,35 @@ export default function ProjectsPage() {
     null
   );
 
+  const handleOpenProject = (project: PortfolioProject) => {
+    setSelectedProjectId(project.id);
+    void trackPortfolioEvent({
+      eventType: "project_open",
+      path: "/projects",
+      targetId: project.id,
+      targetLabel: project.title,
+    });
+  };
+
   const categoryCounts = useMemo(() => {
     const counts: Record<ProjectCategory, number> = {
-      Semua: ALL_PROJECTS.length,
+      Semua: allProjects.length,
       "Web App": 0,
       "UI/UX Design": 0,
       "Landing Page": 0,
       "Mobile & Systems": 0,
     };
-    for (const p of ALL_PROJECTS) {
-      counts[p.category] += 1;
+    for (const p of allProjects) {
+      if (counts[p.category] !== undefined) {
+        counts[p.category] += 1;
+      }
     }
     return counts;
-  }, []);
+  }, [allProjects]);
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = ALL_PROJECTS.filter((project) => {
+    const list = allProjects.filter((project) => {
       const matchCategory =
         selectedCategory === "Semua" || project.category === selectedCategory;
       const matchQuery =
@@ -76,7 +91,7 @@ export default function ProjectsPage() {
       if (a.year !== b.year) return Number(a.year) - Number(b.year);
       return Number(b.indexCode) - Number(a.indexCode);
     });
-  }, [selectedCategory, searchQuery, sortOrder]);
+  }, [allProjects, selectedCategory, searchQuery, sortOrder]);
 
   const selectedIndex = filteredProjects.findIndex(
     (p) => p.id === selectedProjectId
@@ -129,21 +144,12 @@ export default function ProjectsPage() {
                 <h1 className="text-[clamp(2.1rem,1.5rem+2.5vw,3.5rem)] font-extrabold leading-[1.12] tracking-[-0.03em] text-[#1E293B]">
                   Katalog Proyek{" "}
                   <span className="text-[#0041E8]">
-                    [{String(ALL_PROJECTS.length).padStart(2, "0")}]
+                    [{String(allProjects.length).padStart(2, "0")}]
                   </span>
                 </h1>
                 <p className="mt-3.5 text-[15px] sm:text-[16px] leading-[1.75] text-[#516371]">
                   Arsip proyek aplikasi web, landing page, sistem desain, dan
-                  eksplorasi UI/UX. Tambahkan proyek baru kapan saja dengan
-                  menambah item pada array{" "}
-                  <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[13px] text-[#202020]">
-                    ALL_PROJECTS
-                  </code>{" "}
-                  di{" "}
-                  <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[13px] text-[#202020]">
-                    src/data/portfolio.ts
-                  </code>
-                  .
+                  eksplorasi UI/UX.
                 </p>
               </div>
 
@@ -294,7 +300,7 @@ export default function ProjectsPage() {
               <span className="font-semibold text-[#202020]">
                 {filteredProjects.length}
               </span>{" "}
-              dari {ALL_PROJECTS.length} proyek.
+              dari {allProjects.length} proyek.
             </p>
           </div>
 
@@ -342,7 +348,10 @@ export default function ProjectsPage() {
                     className="group flex flex-col overflow-hidden rounded-[22px] border border-[#E6ECF5] bg-white transition-colors hover:border-[#0041E8] hover:shadow-[0_18px_38px_rgba(15,23,42,0.07)]"
                   >
                     <div className="relative h-[210px] w-full overflow-hidden bg-[#141720]">
-                      <ProjectVisualCanvas theme={project.accentTheme} />
+                      <ProjectVisualCanvas
+                        theme={project.accentTheme}
+                        coverImage={project.coverImage}
+                      />
                       <div className="absolute left-4 top-4 z-10 flex items-center gap-2">
                         <span className="rounded-full bg-white/95 px-3 py-1 text-[11.5px] font-bold text-[#202020]">
                           #{project.indexCode}
@@ -382,7 +391,7 @@ export default function ProjectsPage() {
                       <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#F1F5F9] pt-4">
                         <button
                           type="button"
-                          onClick={() => setSelectedProjectId(project.id)}
+                          onClick={() => handleOpenProject(project)}
                           className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-[14px] font-semibold text-[#0041E8] hover:underline"
                         >
                           <span>Baca Studi Kasus</span>
@@ -417,7 +426,10 @@ export default function ProjectsPage() {
                   >
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                       <div className="relative h-[110px] w-full shrink-0 overflow-hidden rounded-xl sm:w-[170px]">
-                        <ProjectVisualCanvas theme={project.accentTheme} />
+                        <ProjectVisualCanvas
+                          theme={project.accentTheme}
+                          coverImage={project.coverImage}
+                        />
                       </div>
                       <div>
                         <div className="flex flex-wrap items-center gap-2 text-[12.5px] font-semibold text-[#0041E8]">
@@ -450,7 +462,7 @@ export default function ProjectsPage() {
                       <Button
                         variant="subtle"
                         size="default"
-                        onClick={() => setSelectedProjectId(project.id)}
+                        onClick={() => handleOpenProject(project)}
                         className="w-full sm:w-auto"
                       >
                         Detail Proyek

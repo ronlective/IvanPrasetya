@@ -2,16 +2,25 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
-import { TIMELINE_PHASES, WORKFLOW_DAYS } from "@/data/portfolio";
+import { usePortfolioContent } from "@/components/PortfolioContentProvider";
+import { WORKFLOW_DAYS } from "@/data/portfolio";
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
 export default function WorkflowTimelineSection() {
-  const [selectedId, setSelectedId] = useState<string>(TIMELINE_PHASES[0].id);
+  const { content } = usePortfolioContent();
+  const timelinePhases = content.timelinePhases;
+  const [selectedId, setSelectedId] = useState<string>(
+    timelinePhases[0]?.id ?? ""
+  );
 
   const selectedPhase =
-    TIMELINE_PHASES.find((phase) => phase.id === selectedId) ??
-    TIMELINE_PHASES[0];
+    timelinePhases.find((phase) => phase.id === selectedId) ??
+    timelinePhases[0];
+
+  if (!selectedPhase) {
+    return null;
+  }
 
   return (
     <section
@@ -170,7 +179,7 @@ export default function WorkflowTimelineSection() {
                     </motion.div>
 
                     {/* Staggered Animated Gantt Bars */}
-                    {TIMELINE_PHASES.map((phase, idx) => {
+                    {timelinePhases.map((phase, idx) => {
                       const isSelected = selectedId === phase.id;
                       const isPrimaryDone = phase.status === "done";
                       const leftPercent = ((phase.startCol - 1) / 12) * 100;

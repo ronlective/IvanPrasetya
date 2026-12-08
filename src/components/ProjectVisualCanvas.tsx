@@ -8,9 +8,27 @@ import type { PortfolioProject } from "@/data/portfolio";
 
 export function ProjectVisualCanvas({
   theme,
+  coverImage,
 }: {
   theme: PortfolioProject["accentTheme"];
+  coverImage?: string;
 }) {
+  if (coverImage) {
+    return (
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 overflow-hidden bg-[#141720]"
+      >
+        <img
+          src={coverImage}
+          alt=""
+          loading="lazy"
+          className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+        />
+      </div>
+    );
+  }
+
   if (theme === "dark-laptop") {
     return (
       <div
@@ -309,7 +327,10 @@ export function ProjectDetailModal({
             </div>
 
             <div className="relative mt-5 h-[200px] sm:h-[220px] w-full overflow-hidden rounded-2xl border border-[#E8EDF5]">
-              <ProjectVisualCanvas theme={project.accentTheme} />
+              <ProjectVisualCanvas
+                theme={project.accentTheme}
+                coverImage={project.coverImage}
+              />
             </div>
 
             <p className="mt-5 text-[15px] leading-[1.75] text-[#383838]">
@@ -394,6 +415,17 @@ export function ProjectDetailModal({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
+                {project.liveUrl && (
+                  <a
+                    href={project.liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonVariants({ variant: "subtle", size: "default" })}
+                  >
+                    <span>Lihat Live</span>
+                    <span aria-hidden="true">&#8599;</span>
+                  </a>
+                )}
                 {project.repoUrl && (
                   <a
                     href={project.repoUrl}

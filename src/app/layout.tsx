@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Lato, Plus_Jakarta_Sans, Poppins } from "next/font/google";
 import MotionProvider from "@/components/MotionProvider";
+import { PortfolioContentProvider } from "@/components/PortfolioContentProvider";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +50,9 @@ export default function RootLayout({
       className={cn(plusJakartaSans.variable, poppins.variable, inter.variable, lato.variable)}
     >
       <body className="min-h-dvh bg-white text-[#202020] antialiased selection:bg-[#0041E8] selection:text-white">
-        <MotionProvider>{children}</MotionProvider>
+        <PortfolioContentProvider>
+          <MotionProvider>{children}</MotionProvider>
+        </PortfolioContentProvider>
       </body>
     </html>
   );

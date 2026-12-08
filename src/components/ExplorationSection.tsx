@@ -3,7 +3,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { UI_EXPLORATIONS, type ExplorationItem } from "@/data/portfolio";
+import { usePortfolioContent } from "@/components/PortfolioContentProvider";
+import { type ExplorationItem } from "@/data/portfolio";
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
@@ -68,6 +69,8 @@ function CustomExplorationPreview({
 }
 
 export default function ExplorationSection() {
+  const { content } = usePortfolioContent();
+  const explorations = content.explorations;
   const [expanded, setExpanded] = useState(false);
   const [lightboxItem, setLightboxItem] = useState<ExplorationItem | null>(null);
 
@@ -80,8 +83,8 @@ export default function ExplorationSection() {
     return () => window.removeEventListener("keydown", handleKey);
   }, [lightboxItem]);
 
-  const row1 = UI_EXPLORATIONS.filter((item) => item.row === 1);
-  const row2 = UI_EXPLORATIONS.filter((item) => item.row === 2);
+  const row1 = explorations.filter((item) => item.row === 1);
+  const row2 = explorations.filter((item) => item.row === 2);
 
   return (
     <section
@@ -145,7 +148,7 @@ export default function ExplorationSection() {
             className="mx-auto mt-10 max-w-[1140px] px-5 sm:px-6 xl:px-0"
           >
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {UI_EXPLORATIONS.map((item, idx) => (
+              {explorations.map((item, idx) => (
                 <motion.button
                   key={item.id}
                   type="button"
